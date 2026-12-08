@@ -1,4 +1,4 @@
-
+<!DOCTYPE html>
 <html lang="vi" data-theme="light">
 <head>
   <meta charset="UTF-8" />
@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       --primary: #2563EB;
@@ -350,7 +351,7 @@
       transition: width 0.08s linear;
     }
 
-    /* Zen Mode Overlay (explicitly pointer-events: none when closed) */
+    /* Zen Mode Overlay */
     .zen-overlay {
       position: fixed;
       inset: 0;
@@ -367,7 +368,7 @@
     }
     .zen-overlay.active { display: flex; pointer-events: auto; }
 
-    /* Modals & Custom Dialog (explicitly pointer-events: none when closed) */
+    /* Modals & Custom Dialog */
     .modal-backdrop {
       position: fixed;
       inset: 0;
@@ -500,11 +501,11 @@
       </form>
 
       <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
-        <button type="button" class="btn-outline btn-sm" onclick="openCloudModal()">☁️ Kết nối Cloud / Khôi phục JSON</button>
+        <button type="button" class="btn-outline btn-sm" onclick="openCloudModal()">☁️ Đồng bộ Cloud / Khôi phục JSON</button>
         <button type="button" class="btn-outline btn-sm" onclick="toggleTheme()">🌓 Giao diện Sáng/Tối</button>
       </div>
       <p class="text-muted mt-2" style="font-size: 0.78rem;">
-        * Cam kết 100% không người dùng ảo, không số liệu ảo. Tài khoản mới bắt đầu từ dữ liệu thực tế của chính bạn.
+        • Đã kết nối đồng bộ Supabase Cloud. Tài khoản mới bắt đầu từ dữ liệu thực tế 100%.
       </p>
     </div>
   </div>
@@ -608,7 +609,7 @@
               <div class="flex-row mb-2">
                 <button type="button" id="rainBtn" class="btn-outline btn-sm" onclick="toggleAmbient('rain')">🌧️ Tiếng Mưa Rơi</button>
                 <button type="button" id="brownBtn" class="btn-outline btn-sm" onclick="toggleAmbient('brown')">🌊 Sóng Biển / Brown Noise</button>
-                <button type="button" class="btn-outline btn-sm" onclick="stopAllAmbient()">🔇 Tắt âm</button>
+                <button type="button" id="stopAudioBtn" class="btn-outline btn-sm" onclick="stopAllAmbient()">🔇 Tắt âm</button>
               </div>
               <div class="flex-row">
                 <input type="text" id="ytUrlInput" placeholder="Dán link YouTube nhạc Lo-fi / Study With Me..." style="flex: 1;" />
@@ -808,7 +809,7 @@
                 <button type="button" id="btnStopAllMedia" class="btn-danger btn-sm hidden" onclick="stopAllLocalMedia()">⏹️ Tắt tất cả</button>
               </div>
               <p id="mediaPermissionNote" class="text-muted mt-2" style="font-size: 0.78rem;">
-                * Trình duyệt sẽ xin quyền truy cập Micro / Camera thật của thiết bị khi bạn bấm bật.
+                • Trình duyệt sẽ xin quyền truy cập Micro / Camera thật của thiết bị khi bạn bấm bật.
               </p>
             </div>
 
@@ -1183,19 +1184,26 @@
   <div id="cloudModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="card-header">
-        <div class="card-title">☁️ Kết Nối Firebase Cloud, Gemini AI & Sao Lưu JSON</div>
+        <div class="card-title">☁️ Đồng Bộ Supabase Cloud, Gemini AI & Sao Lưu JSON</div>
         <button type="button" class="btn-outline btn-sm" onclick="closeModal('cloudModal')">✕</button>
       </div>
+      <div class="list-item" style="background: var(--primary-light); border-color: var(--primary);">
+        <div>
+          <div style="font-weight: 700; font-size: 0.88rem;">🟢 Supabase Cloud Đã Kết Nối</div>
+          <div class="text-muted mono" style="font-size: 0.76rem;">https://nuollsvyldrvrbnolvgx.supabase.co</div>
+        </div>
+        <button type="button" class="btn-ocean btn-sm" onclick="manualSyncSupabase()">🔄 Đồng bộ ngay</button>
+      </div>
       <div class="form-group">
-        <label>Dán đoạn mã firebaseConfig (JSON hoặc JS object) để đồng bộ đa thiết bị</label>
-        <textarea id="firebaseConfigInput" rows="4" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "..."}'></textarea>
+        <label>Cấu hình Firebase bổ sung (tùy chọn)</label>
+        <textarea id="firebaseConfigInput" rows="3" placeholder='{"apiKey": "...", "authDomain": "...", "projectId": "..."}'></textarea>
       </div>
       <div class="form-group">
         <label>Gemini API Key (tùy chọn để AI phân tích sâu hơn)</label>
         <input type="password" id="geminiKeyInput" placeholder="AIza..." />
       </div>
       <div class="flex-row mb-3">
-        <button type="button" class="btn-ocean btn-sm" onclick="saveCloudConfig()">💾 Lưu cấu hình Cloud & AI</button>
+        <button type="button" class="btn-ocean btn-sm" onclick="saveCloudConfig()">💾 Lưu cấu hình bổ sung</button>
         <button type="button" class="btn-outline btn-sm" onclick="exportBackupJSON()">⬇️ Xuất sao lưu .JSON</button>
         <label class="btn-soft btn-sm" style="cursor: pointer; margin: 0;">
           ⬆️ Nhập / Khôi phục .JSON
@@ -1203,7 +1211,7 @@
         </label>
       </div>
       <p class="text-muted" style="font-size: 0.78rem;">
-        Dữ liệu tài khoản và tiến độ học tập được lưu độc lập với phiên đăng nhập. Khi bạn đăng xuất, toàn bộ tài khoản và dữ liệu đều được bảo toàn 100%.
+        Dữ liệu tài khoản và tiến độ học tập tự động đồng bộ lên Supabase mỗi khi bạn thao tác. Khi đăng xuất, toàn bộ tài khoản và dữ liệu đều được bảo toàn 100%.
       </p>
     </div>
   </div>
@@ -1238,7 +1246,7 @@
     </div>
   </div>
 
-  <!-- ==================== IN-APP DIALOG MODAL (REPLACES ALERT/CONFIRM/PROMPT) ==================== -->
+  <!-- ==================== IN-APP DIALOG MODAL ==================== -->
   <div id="dialogModal" class="modal-backdrop">
     <div class="modal-card" style="max-width: 440px;">
       <div class="card-header">
@@ -1257,6 +1265,13 @@
   </div>
 
   <script>
+    // ==================== SUPABASE CLOUD CONFIGURATION ====================
+    const SUPABASE_URL = 'https://nuollsvyldrvrbnolvgx.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_QffPovELnwrAN5R8nPXg7g_hWXv-Fha';
+    const sbClient = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY)
+      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+      : null;
+
     // ==================== CONSTANTS & STORAGE KEYS ====================
     const OWNER_EMAIL = 'hungff25@gmail.com';
     const SLOGAN = 'Làm được, phải làm được, chắc chắn làm được.';
@@ -1310,7 +1325,7 @@
     let micMeterRaf = null;
     let isEmbeddedCallOpen = false;
 
-    // ==================== CUSTOM TOAST & DIALOG (NO WINDOW.ALERT/CONFIRM/PROMPT) ====================
+    // ==================== CUSTOM TOAST & DIALOG ====================
     function showToast(msg) {
       const wrap = document.getElementById('toastContainer');
       const el = document.createElement('div');
@@ -1370,7 +1385,37 @@
       fn(val);
     }
 
-    // ==================== STORAGE HELPERS (100% ZERO FAKE DATA) ====================
+    // ==================== STORAGE & SUPABASE SYNC HELPERS ====================
+    async function syncFromSupabase(showNotify = false) {
+      if (!sbClient) return;
+      try {
+        const { data, error } = await sbClient.from('studyflow_store').select('key, value');
+        if (!error && Array.isArray(data)) {
+          data.forEach(row => {
+            if (row && row.key) {
+              localStorage.setItem(row.key, JSON.stringify(row.value));
+            }
+          });
+          if (!timerInterval) {
+            initApp();
+          } else {
+            renderAll();
+          }
+          if (showNotify) {
+            showToast('☁️ Đã đồng bộ dữ liệu mới nhất từ Supabase!');
+          }
+        } else if (error && showNotify) {
+          showToast('⚠️ Lỗi đồng bộ Supabase: ' + error.message);
+        }
+      } catch (err) {
+        if (showNotify) showToast('⚠️ Không thể kết nối tới Supabase.');
+      }
+    }
+
+    function manualSyncSupabase() {
+      syncFromSupabase(true);
+    }
+
     function readJSON(key, fallback) {
       try {
         const raw = localStorage.getItem(key);
@@ -1379,8 +1424,18 @@
         return fallback;
       }
     }
+
     function writeJSON(key, val) {
       localStorage.setItem(key, JSON.stringify(val));
+      if (sbClient) {
+        sbClient.from('studyflow_store').upsert({
+          key: key,
+          value: val,
+          updated_at: new Date().toISOString()
+        }).then(({ error }) => {
+          if (error) console.error('Lỗi đồng bộ Supabase:', error.message);
+        });
+      }
     }
 
     function getSysConfig() {
@@ -3125,7 +3180,6 @@
       showToast('✅ Đã cập nhật cấu hình điều hành hệ thống!');
     }
 
-    // Feature 1: User Search, Filter & Streak/Shield Adjustment with Audit
     function renderAdminUsers() {
       const query = (document.getElementById('admUserSearchInput').value || '').trim().toLowerCase();
       const filter = document.getElementById('admUserFilterSelect').value;
@@ -3246,7 +3300,6 @@
       showToast(`✅ Đã ${actionLabel} tài khoản ${email}.`);
     }
 
-    // Feature 3: Admin Support Tickets Inbox
     function renderAdminTickets() {
       const filter = document.getElementById('admTicketFilterSelect').value;
       const tickets = getTickets().filter(t => filter === 'all' || t.status === filter);
@@ -3290,7 +3343,6 @@
       showToast(`✅ Đã cập nhật phản hồi cho phiếu ${ticketId}!`);
     }
 
-    // Feature 4: Groups Oversight
     function renderAdminGroups() {
       const comm = getCommunity();
       const cfg = getSysConfig();
@@ -3412,7 +3464,7 @@
       cfg.geminiKey = document.getElementById('geminiKeyInput').value.trim();
       writeJSON(KEYS.SYS_CONFIG, cfg);
       closeModal('cloudModal');
-      showToast('✅ Đã lưu cấu hình Firebase Cloud & Gemini API!');
+      showToast('✅ Đã lưu cấu hình bổ sung!');
     }
 
     function exportBackupJSON() {
@@ -3467,11 +3519,15 @@
       }[m]));
     }
 
-    // Boot application safely
+    // Boot application and pull latest cloud data
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initApp);
+      document.addEventListener('DOMContentLoaded', () => {
+        initApp();
+        syncFromSupabase(false);
+      });
     } else {
       initApp();
+      syncFromSupabase(false);
     }
   </script>
 </body>
