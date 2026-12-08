@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+
 <html lang="vi" data-theme="light">
 <head>
   <meta charset="UTF-8" />
