@@ -84,6 +84,7 @@
       user-select: none;
     }
     button:active { transform: scale(0.98); }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
     .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
     .btn-ocean { background: linear-gradient(135deg, #2563EB, #0EA5E9); color: #fff; }
@@ -480,7 +481,7 @@
           <label>Mật khẩu</label>
           <input type="password" id="loginPassword" placeholder="Nhập mật khẩu..." required />
         </div>
-        <button type="submit" class="btn-ocean" style="width: 100%; padding: 11px;">🚀 Vào bàn học ngay</button>
+        <button type="submit" id="loginSubmitBtn" class="btn-ocean" style="width: 100%; padding: 11px;">🚀 Vào bàn học ngay</button>
       </form>
 
       <!-- Register Form -->
@@ -497,15 +498,15 @@
           <label>Mật khẩu (tối thiểu 4 ký tự)</label>
           <input type="password" id="regPassword" minlength="4" placeholder="Tạo mật khẩu..." required />
         </div>
-        <button type="submit" class="btn-ocean" style="width: 100%; padding: 11px;">✨ Tạo tài khoản & Bắt đầu từ 0</button>
+        <button type="submit" id="regSubmitBtn" class="btn-ocean" style="width: 100%; padding: 11px;">✨ Tạo tài khoản & Bắt đầu từ 0</button>
       </form>
 
       <div style="margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
         <button type="button" class="btn-outline btn-sm" onclick="openCloudModal()">☁️ Đồng bộ Cloud / Khôi phục JSON</button>
         <button type="button" class="btn-outline btn-sm" onclick="toggleTheme()">🌓 Giao diện Sáng/Tối</button>
       </div>
-      <p class="text-muted mt-2" style="font-size: 0.78rem;">
-        • Đã kết nối đồng bộ Supabase Cloud. Tài khoản mới bắt đầu từ dữ liệu thực tế 100%.
+      <p id="authCloudStatus" class="text-muted mt-2" style="font-size: 0.78rem;">
+        • Đang kết nối máy chủ đồng bộ Supabase Cloud...
       </p>
     </div>
   </div>
@@ -525,6 +526,7 @@
       </div>
 
       <div class="flex-row">
+        <span class="badge badge-green mono" id="headerCloudBadge">☁️ Cloud: Sẵn sàng</span>
         <span class="badge badge-blue mono" id="headerStreakBadge">🔥 Chuỗi: 0 ngày</span>
         <span class="badge badge-green mono" id="headerFocusBadge">⏱️ Hôm nay: 0p</span>
         <button type="button" class="btn-ocean btn-sm" onclick="jumpToVideoCall()">📹 Phòng Call Video</button>
@@ -1096,6 +1098,7 @@
           <div class="card-header">
             <div class="card-title">👥 Quản Lý Người Dùng, Tìm Kiếm & Điều Chỉnh Chuỗi Kỷ Luật (Có Kiểm Toán)</div>
             <div class="flex-row">
+              <button type="button" class="btn-soft btn-sm" onclick="manualSyncSupabase()">🔄 Tải lại từ Cloud</button>
               <input type="text" id="admUserSearchInput" oninput="renderAdminUsers()" placeholder="🔍 Tìm tên hoặc email..." style="width: 220px;" />
               <select id="admUserFilterSelect" onchange="renderAdminUsers()" style="width: 170px;">
                 <option value="all">Tất cả trạng thái</option>
@@ -1189,7 +1192,7 @@
       </div>
       <div class="list-item" style="background: var(--primary-light); border-color: var(--primary);">
         <div>
-          <div style="font-weight: 700; font-size: 0.88rem;">🟢 Supabase Cloud Đã Kết Nối</div>
+          <div style="font-weight: 700; font-size: 0.88rem;" id="cloudModalStatusTitle">🟢 Supabase Cloud Đã Kết Nối</div>
           <div class="text-muted mono" style="font-size: 0.76rem;">https://nuollsvyldrvrbnolvgx.supabase.co</div>
         </div>
         <button type="button" class="btn-ocean btn-sm" onclick="manualSyncSupabase()">🔄 Đồng bộ ngay</button>
@@ -1211,7 +1214,7 @@
         </label>
       </div>
       <p class="text-muted" style="font-size: 0.78rem;">
-        Dữ liệu tài khoản và tiến độ học tập tự động đồng bộ lên Supabase mỗi khi bạn thao tác. Khi đăng xuất, toàn bộ tài khoản và dữ liệu đều được bảo toàn 100%.
+        Dữ liệu tài khoản và tiến độ học tập tự động gộp và đồng bộ lên Supabase mỗi khi bạn thao tác. Khi đăng xuất, toàn bộ tài khoản và dữ liệu đều được bảo toàn 100%.
       </p>
     </div>
   </div>
@@ -1265,12 +1268,17 @@
   </div>
 
   <script>
-    // ==================== SUPABASE CLOUD CONFIGURATION ====================
+    // ==================== SAFE SUPABASE CLOUD INITIALIZATION ====================
     const SUPABASE_URL = 'https://nuollsvyldrvrbnolvgx.supabase.co';
     const SUPABASE_ANON_KEY = 'sb_publishable_QffPovELnwrAN5R8nPXg7g_hWXv-Fha';
-    const sbClient = (window.supabase && SUPABASE_URL && SUPABASE_ANON_KEY)
-      ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
+    let sbClient = null;
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      }
+    } catch (err) {
+      console.error('Supabase init fallback to local mode:', err);
+    }
 
     // ==================== CONSTANTS & STORAGE KEYS ====================
     const OWNER_EMAIL = 'hungff25@gmail.com';
@@ -1302,6 +1310,7 @@
 
     // ==================== STATE ====================
     let currentUserEmail = null;
+    let activeTabName = 'workspace';
     let timerSeconds = 50 * 60;
     let timerWorkMins = 50;
     let timerBreakMins = 10;
@@ -1315,6 +1324,7 @@
     let activeAmbientNode = null;
     let dialogResolver = null;
     let dialogMode = 'alert';
+    let lastGeneratedQuiz = [];
 
     // Local Mic / Camera / Screen Share Media State
     let localAudioStream = null;
@@ -1328,6 +1338,7 @@
     // ==================== CUSTOM TOAST & DIALOG ====================
     function showToast(msg) {
       const wrap = document.getElementById('toastContainer');
+      if (!wrap) return;
       const el = document.createElement('div');
       el.className = 'toast-item';
       el.textContent = msg;
@@ -1385,31 +1396,62 @@
       fn(val);
     }
 
-    // ==================== STORAGE & SUPABASE SYNC HELPERS ====================
+    // ==================== CLOUD STATUS & ATOMIC MERGE-SYNC HELPERS ====================
+    function setCloudStatusUI(ok, label) {
+      const authNote = document.getElementById('authCloudStatus');
+      const headerBadge = document.getElementById('headerCloudBadge');
+      const modalTitle = document.getElementById('cloudModalStatusTitle');
+      if (authNote) authNote.textContent = ok ? `• 🟢 ${label}` : `• ⚠️ ${label}`;
+      if (headerBadge) {
+        headerBadge.textContent = ok ? `☁️ ${label}` : `⚠️ ${label}`;
+        headerBadge.className = `badge ${ok ? 'badge-green' : 'badge-amber'} mono`;
+      }
+      if (modalTitle) {
+        modalTitle.textContent = ok ? `🟢 ${label}` : `⚠️ ${label}`;
+      }
+    }
+
     async function syncFromSupabase(showNotify = false) {
-      if (!sbClient) return;
+      if (!sbClient) {
+        setCloudStatusUI(false, 'Chế độ Offline (Local)');
+        return false;
+      }
       try {
         const { data, error } = await sbClient.from('studyflow_store').select('key, value');
-        if (!error && Array.isArray(data)) {
+        if (error) {
+          setCloudStatusUI(false, 'Lỗi bảng Supabase');
+          if (showNotify) showToast('⚠️ Lỗi Supabase: ' + error.message);
+          return false;
+        }
+        if (Array.isArray(data)) {
           data.forEach(row => {
-            if (row && row.key) {
-              localStorage.setItem(row.key, JSON.stringify(row.value));
+            if (row && row.key && row.value !== undefined) {
+              // Merge accounts safely so local new items aren't lost
+              if (row.key === KEYS.ACCOUNTS && typeof row.value === 'object') {
+                const localAccs = readJSON(KEYS.ACCOUNTS, {});
+                localStorage.setItem(row.key, JSON.stringify({ ...localAccs, ...row.value }));
+              } else {
+                localStorage.setItem(row.key, JSON.stringify(row.value));
+              }
             }
           });
-          if (!timerInterval) {
-            initApp();
-          } else {
+          setCloudStatusUI(true, 'Cloud: Đã đồng bộ');
+          if (currentUserEmail) {
             renderAll();
+            if (activeTabName === 'admin') renderAdminDashboard();
+          } else {
+            applySystemBanner();
           }
           if (showNotify) {
             showToast('☁️ Đã đồng bộ dữ liệu mới nhất từ Supabase!');
           }
-        } else if (error && showNotify) {
-          showToast('⚠️ Lỗi đồng bộ Supabase: ' + error.message);
+          return true;
         }
       } catch (err) {
+        setCloudStatusUI(false, 'Mất kết nối Cloud');
         if (showNotify) showToast('⚠️ Không thể kết nối tới Supabase.');
       }
+      return false;
     }
 
     function manualSyncSupabase() {
@@ -1428,14 +1470,59 @@
     function writeJSON(key, val) {
       localStorage.setItem(key, JSON.stringify(val));
       if (sbClient) {
-        sbClient.from('studyflow_store').upsert({
-          key: key,
-          value: val,
-          updated_at: new Date().toISOString()
-        }).then(({ error }) => {
-          if (error) console.error('Lỗi đồng bộ Supabase:', error.message);
+        sbClient.from('studyflow_store').upsert(
+          { key: key, value: val, updated_at: new Date().toISOString() },
+          { onConflict: 'key' }
+        ).then(({ error }) => {
+          if (error) {
+            console.error('Lỗi đồng bộ Supabase:', error.message);
+            setCloudStatusUI(false, 'Lỗi ghi Cloud');
+          } else {
+            setCloudStatusUI(true, 'Cloud: Đã lưu');
+          }
         });
       }
+    }
+
+    // Atomic fetch-merge-upsert for shared collections (Accounts, Groups, Tickets)
+    async function atomicMergeWrite(key, defaultVal, mutatorFn) {
+      let current = readJSON(key, defaultVal);
+      if (sbClient) {
+        try {
+          const { data, error } = await sbClient
+            .from('studyflow_store')
+            .select('value')
+            .eq('key', key)
+            .maybeSingle();
+          if (!error && data && data.value !== undefined) {
+            if (Array.isArray(defaultVal) && Array.isArray(data.value)) {
+              const map = new Map();
+              [...data.value, ...current].forEach(item => {
+                if (item && item.id) map.set(item.id, item);
+              });
+              current = Array.from(map.values());
+            } else if (typeof defaultVal === 'object' && data.value && typeof data.value === 'object') {
+              current = Object.assign({}, defaultVal, data.value, current);
+            }
+          }
+        } catch (e) {}
+      }
+      const updated = mutatorFn(current);
+      localStorage.setItem(key, JSON.stringify(updated));
+      if (sbClient) {
+        try {
+          const { error } = await sbClient.from('studyflow_store').upsert(
+            { key: key, value: updated, updated_at: new Date().toISOString() },
+            { onConflict: 'key' }
+          );
+          if (error) {
+            setCloudStatusUI(false, 'Lỗi ghi Cloud');
+          } else {
+            setCloudStatusUI(true, 'Cloud: Đã đồng bộ');
+          }
+        } catch (e) {}
+      }
+      return updated;
     }
 
     function getSysConfig() {
@@ -1568,6 +1655,7 @@
     function applySystemBanner() {
       const cfg = getSysConfig();
       const banner = document.getElementById('globalBanner');
+      if (!banner) return;
       banner.className = 'sys-banner ' + (cfg.bannerLevel === 'warning' ? 'warning' : cfg.bannerLevel === 'urgent' ? 'urgent' : '');
       banner.innerHTML = `<span>${escapeHTML(cfg.bannerText || `🌊 StudyFlow VN — ${SLOGAN}`)}</span>`;
       const maintEl = document.getElementById('maintenanceNotice');
@@ -1581,60 +1669,93 @@
       document.getElementById('registerForm').classList.toggle('hidden', mode !== 'register');
     }
 
-    function handleRegister(e) {
+    async function handleRegister(e) {
       e.preventDefault();
-      const cfg = getSysConfig();
-      if (!cfg.allowRegistration) {
-        showToast('Quản trị viên hiện đang tạm khóa chức năng đăng ký tài khoản mới.');
-        return;
+      const btn = document.getElementById('regSubmitBtn');
+      if (btn) btn.disabled = true;
+
+      try {
+        await syncFromSupabase(false);
+        const cfg = getSysConfig();
+        if (!cfg.allowRegistration) {
+          showToast('Quản trị viên hiện đang tạm khóa chức năng đăng ký tài khoản mới.');
+          return;
+        }
+        const name = document.getElementById('regName').value.trim();
+        const email = document.getElementById('regEmail').value.trim().toLowerCase();
+        const password = document.getElementById('regPassword').value;
+
+        let alreadyExists = false;
+        await atomicMergeWrite(KEYS.ACCOUNTS, {}, (accs) => {
+          if (accs[email]) {
+            alreadyExists = true;
+            return accs;
+          }
+          accs[email] = {
+            email,
+            name,
+            password,
+            role: email === OWNER_EMAIL ? 'admin' : 'student',
+            locked: false,
+            createdAt: new Date().toLocaleDateString('vi-VN')
+          };
+          return accs;
+        });
+
+        if (alreadyExists) {
+          showToast('Email này đã tồn tại trên hệ thống! Hãy chuyển sang tab Đăng nhập.');
+          return;
+        }
+
+        const freshData = getDefaultUserData(email, name);
+        localStorage.setItem(KEYS.DATA_PREFIX + email, JSON.stringify(freshData));
+        if (sbClient) {
+          await sbClient.from('studyflow_store').upsert(
+            { key: KEYS.DATA_PREFIX + email, value: freshData, updated_at: new Date().toISOString() },
+            { onConflict: 'key' }
+          );
+        }
+
+        localStorage.setItem(KEYS.SESSION, email);
+        currentUserEmail = email;
+        showWorkspaceView();
+        showToast(`🎉 Chào mừng ${name}! Tài khoản mới đã được lưu đồng bộ.`);
+      } finally {
+        if (btn) btn.disabled = false;
       }
-      const name = document.getElementById('regName').value.trim();
-      const email = document.getElementById('regEmail').value.trim().toLowerCase();
-      const password = document.getElementById('regPassword').value;
-      const accs = getAccounts();
-      if (accs[email]) {
-        showToast('Email này đã tồn tại! Hãy chuyển sang tab Đăng nhập.');
-        return;
-      }
-      accs[email] = {
-        email,
-        name,
-        password,
-        role: email === OWNER_EMAIL ? 'admin' : 'student',
-        locked: false,
-        createdAt: new Date().toLocaleDateString('vi-VN')
-      };
-      writeJSON(KEYS.ACCOUNTS, accs);
-      saveUserData(email, getDefaultUserData(email, name));
-      localStorage.setItem(KEYS.SESSION, email);
-      currentUserEmail = email;
-      showWorkspaceView();
-      showToast(`🎉 Chào mừng ${name}! Tài khoản mới bắt đầu từ 0.`);
     }
 
-    function handleLogin(e) {
+    async function handleLogin(e) {
       e.preventDefault();
-      const email = document.getElementById('loginEmail').value.trim().toLowerCase();
-      const password = document.getElementById('loginPassword').value;
-      const accs = getAccounts();
-      const acc = accs[email];
-      if (!acc || acc.password !== password) {
-        showToast('❌ Email hoặc mật khẩu chưa đúng.');
-        return;
+      const btn = document.getElementById('loginSubmitBtn');
+      if (btn) btn.disabled = true;
+
+      try {
+        await syncFromSupabase(false);
+        const email = document.getElementById('loginEmail').value.trim().toLowerCase();
+        const password = document.getElementById('loginPassword').value;
+        const accs = getAccounts();
+        const acc = accs[email];
+        if (!acc || acc.password !== password) {
+          showToast('❌ Email hoặc mật khẩu chưa đúng.');
+          return;
+        }
+        const cfg = getSysConfig();
+        if (cfg.maintenanceMode && acc.role !== 'admin' && email !== OWNER_EMAIL) {
+          showToast('🚧 Hệ thống đang bảo trì. Vui lòng quay lại sau!');
+          return;
+        }
+        if (acc.locked && email !== OWNER_EMAIL) {
+          showToast('🔒 Tài khoản đang tạm khóa bởi Quản trị viên.');
+          return;
+        }
+        localStorage.setItem(KEYS.SESSION, email);
+        currentUserEmail = email;
+        showWorkspaceView();
+        showToast(`🚀 Chào mừng trở lại, ${acc.name}!`);
+      } finally {
+        if (btn) btn.disabled = false;
       }
-      const cfg = getSysConfig();
-      if (cfg.maintenanceMode && acc.role !== 'admin' && email !== OWNER_EMAIL) {
-        showToast('🚧 Hệ thống đang bảo trì. Vui lòng quay lại sau!');
-        return;
-      }
-      if (acc.locked && email !== OWNER_EMAIL) {
-        showToast('🔒 Tài khoản đang tạm khóa bởi Quản trị viên.');
-        return;
-      }
-      localStorage.setItem(KEYS.SESSION, email);
-      currentUserEmail = email;
-      showWorkspaceView();
-      showToast(`🚀 Chào mừng trở lại, ${acc.name}!`);
     }
 
     function handleLogout() {
@@ -1662,7 +1783,7 @@
       document.getElementById('authView').classList.add('hidden');
       document.getElementById('appView').classList.remove('hidden');
       const accs = getAccounts();
-      const acc = accs[currentUserEmail];
+      const acc = accs[currentUserEmail] || { role: currentUserEmail === OWNER_EMAIL ? 'admin' : 'student' };
       const uData = getUserData(currentUserEmail);
       document.documentElement.setAttribute('data-theme', uData.theme || 'light');
 
@@ -1673,13 +1794,15 @@
       renderAll();
     }
 
-    function switchTab(tabName) {
+    async function switchTab(tabName) {
+      activeTabName = tabName;
       document.querySelectorAll('.tab-section').forEach(el => el.classList.add('hidden'));
       const target = document.getElementById('tab-' + tabName);
       if (target) target.classList.remove('hidden');
       document.querySelectorAll('.nav-btn').forEach(btn => {
         btn.classList.toggle('active', btn.dataset.tab === tabName);
       });
+
       if (tabName === 'analytics') {
         renderHeatmap();
         renderFocusChart();
@@ -1687,6 +1810,11 @@
       }
       if (tabName === 'admin') {
         renderAdminDashboard();
+        await syncFromSupabase(false);
+        renderAdminDashboard();
+      }
+      if (tabName === 'groups' || tabName === 'support') {
+        await syncFromSupabase(false);
       }
     }
 
@@ -1705,7 +1833,7 @@
       if (avatarStr && avatarStr.startsWith('data:image')) {
         return `<img ${idStr} src="${avatarStr}" class="avatar-img" style="width:${size}px;height:${size}px;" alt="avatar" />`;
       }
-      return `<span ${idStr} class="avatar-img" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px;">${avatarStr || '🐱'}</span>`;
+      return `<span ${idStr} class="avatar-img" style="width:${size}px;height:${size}px;font-size:${Math.round(size * 0.55)}px;">${escapeHTML(avatarStr || '🐱')}</span>`;
     }
 
     // ==================== RENDER ALL ====================
@@ -2304,7 +2432,7 @@
             <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleTask(${t.id})" style="width:18px; height:18px;" />
             <div>
               <div class="item-title" style="font-weight:600;">${escapeHTML(t.title)}</div>
-              <div class="text-muted" style="font-size:0.76rem;">⏰ ${t.time || '08:00'} • ${t.energy} • Ngày ${t.date || todayKey()}</div>
+              <div class="text-muted" style="font-size:0.76rem;">⏰ ${t.time || '08:00'} • ${escapeHTML(t.energy)} • Ngày ${escapeHTML(t.date || todayKey())}</div>
             </div>
           </div>
           <button type="button" class="btn-outline btn-sm" onclick="deleteTask(${t.id})">✕</button>
@@ -2353,7 +2481,7 @@
         <div class="list-item">
           <div>
             <strong>${escapeHTML(ex.subject)}</strong>
-            <span class="text-muted"> (${ex.date})</span>
+            <span class="text-muted"> (${escapeHTML(ex.date)})</span>
           </div>
           <div class="flex-row">
             <span class="badge ${ex.diff <= 7 ? 'badge-red' : 'badge-blue'} mono">${ex.diff >= 0 ? `Còn ${ex.diff} ngày` : 'Đã qua'}</span>
@@ -2416,7 +2544,7 @@
         showToast('⚠️ Tài liệu cần ít nhất 2 câu hoàn chỉnh để trích xuất trắc nghiệm.');
         return;
       }
-      const questions = sentences.slice(0, 4).map((sent, idx) => {
+      lastGeneratedQuiz = sentences.slice(0, 4).map((sent, idx) => {
         const words = sent.split(/\s+/);
         const targetIdx = Math.max(1, Math.floor(words.length / 2));
         const answer = words[targetIdx].replace(/[,.:;()]/g, '');
@@ -2427,24 +2555,27 @@
       });
 
       const box = document.getElementById('quizContainer');
-      box.innerHTML = questions.map(q => `
+      box.innerHTML = lastGeneratedQuiz.map((q, qIdx) => `
         <div class="list-item" style="flex-direction:column; align-items:flex-start;">
-          <div style="font-weight:600; margin-bottom:6px;">Câu ${q.idx + 1}: ${escapeHTML(q.blanked)}</div>
+          <div style="font-weight:600; margin-bottom:6px;">Câu ${qIdx + 1}: ${escapeHTML(q.blanked)}</div>
           <div class="flex-row">
-            ${q.opts.map(opt => `<button type="button" class="btn-outline btn-sm" onclick="checkQuizOption(this, '${escapeHTML(opt)}', '${escapeHTML(q.answer)}', '${escapeHTML(q.blanked)}')">${escapeHTML(opt)}</button>`).join('')}
+            ${q.opts.map((opt, oIdx) => `<button type="button" class="btn-outline btn-sm" onclick="checkQuizOptionByIndex(this, ${qIdx}, ${oIdx})">${escapeHTML(opt)}</button>`).join('')}
           </div>
         </div>
       `).join('');
     }
 
-    function checkQuizOption(btn, chosen, correct, questionText) {
-      if (chosen === correct) {
+    function checkQuizOptionByIndex(btn, qIdx, oIdx) {
+      const q = lastGeneratedQuiz[qIdx];
+      if (!q) return;
+      const chosen = q.opts[oIdx];
+      if (chosen === q.answer) {
         btn.classList.add('btn-success');
       } else {
         btn.classList.add('btn-danger');
         const uData = getUserData(currentUserEmail);
-        if (!uData.knowledgeGaps.includes(questionText)) {
-          uData.knowledgeGaps.push(questionText);
+        if (!uData.knowledgeGaps.includes(q.blanked)) {
+          uData.knowledgeGaps.push(q.blanked);
           saveUserData(currentUserEmail, uData);
           renderKnowledgeGaps();
         }
@@ -2644,40 +2775,43 @@
       }).join('');
     }
 
-    function createStudyGroup(e) {
+    async function createStudyGroup(e) {
       e.preventDefault();
       const name = document.getElementById('newGroupName').value.trim();
       const code = 'SF-' + Math.random().toString(36).substring(2, 6).toUpperCase();
-      const comm = getCommunity();
       const uData = getUserData(currentUserEmail);
 
-      comm.groups[code] = {
-        code,
-        name,
-        leaderEmail: currentUserEmail,
-        locked: false,
-        createdAt: new Date().toLocaleDateString('vi-VN'),
-        members: {
-          [currentUserEmail]: {
-            email: currentUserEmail,
-            name: uData.name,
-            avatar: uData.avatar,
-            status: '🟢 Sẵn sàng học tập',
-            lastCheckInDate: '',
-            goalToday: ''
-          }
-        },
-        checkInDates: []
-      };
-      saveCommunity(comm);
+      await atomicMergeWrite(KEYS.COMMUNITY, { posts: [], groups: {} }, (comm) => {
+        comm.groups[code] = {
+          code,
+          name,
+          leaderEmail: currentUserEmail,
+          locked: false,
+          createdAt: new Date().toLocaleDateString('vi-VN'),
+          members: {
+            [currentUserEmail]: {
+              email: currentUserEmail,
+              name: uData.name,
+              avatar: uData.avatar,
+              status: '🟢 Sẵn sàng học tập',
+              lastCheckInDate: '',
+              goalToday: ''
+            }
+          },
+          checkInDates: []
+        };
+        return comm;
+      });
+
       uData.groupCode = code;
       saveUserData(currentUserEmail, uData);
       renderGroupsSection();
       showToast(`🤝 Đã tạo nhóm "${name}" với mã mời ${code}!`);
     }
 
-    function joinStudyGroup(e) {
+    async function joinStudyGroup(e) {
       e.preventDefault();
+      await syncFromSupabase(false);
       const code = document.getElementById('joinGroupCode').value.trim().toUpperCase();
       const comm = getCommunity();
       const grp = comm.groups[code];
@@ -2690,15 +2824,19 @@
         return;
       }
       const uData = getUserData(currentUserEmail);
-      grp.members[currentUserEmail] = {
-        email: currentUserEmail,
-        name: uData.name,
-        avatar: uData.avatar,
-        status: '🟢 Mới tham gia nhóm',
-        lastCheckInDate: '',
-        goalToday: ''
-      };
-      saveCommunity(comm);
+      await atomicMergeWrite(KEYS.COMMUNITY, { posts: [], groups: {} }, (latestComm) => {
+        if (latestComm.groups[code]) {
+          latestComm.groups[code].members[currentUserEmail] = {
+            email: currentUserEmail,
+            name: uData.name,
+            avatar: uData.avatar,
+            status: '🟢 Mới tham gia nhóm',
+            lastCheckInDate: '',
+            goalToday: ''
+          };
+        }
+        return latestComm;
+      });
       uData.groupCode = code;
       saveUserData(currentUserEmail, uData);
       renderGroupsSection();
@@ -2713,15 +2851,17 @@
       });
       if (!ok) return;
       const uData = getUserData(currentUserEmail);
-      const comm = getCommunity();
-      const grp = comm.groups[uData.groupCode];
-      if (grp && grp.members) {
-        delete grp.members[currentUserEmail];
-        if (Object.keys(grp.members).length === 0) {
-          delete comm.groups[uData.groupCode];
+      const oldCode = uData.groupCode;
+      await atomicMergeWrite(KEYS.COMMUNITY, { posts: [], groups: {} }, (comm) => {
+        const grp = comm.groups[oldCode];
+        if (grp && grp.members) {
+          delete grp.members[currentUserEmail];
+          if (Object.keys(grp.members).length === 0) {
+            delete comm.groups[oldCode];
+          }
         }
-        saveCommunity(comm);
-      }
+        return comm;
+      });
       uData.groupCode = '';
       saveUserData(currentUserEmail, uData);
       renderGroupsSection();
@@ -2783,7 +2923,9 @@
       return streak;
     }
 
-    function cheerMember(targetName) {
+    function cheerMemberByEmail(memberEmail) {
+      const targetData = getUserData(memberEmail);
+      const targetName = targetData.name || memberEmail;
       const comm = getCommunity();
       const uData = getUserData(currentUserEmail);
       comm.posts.unshift({
@@ -2853,7 +2995,7 @@
           </div>
           <div class="flex-row">
             <span class="badge badge-blue mono">Hôm nay: ${m.todayMins}p</span>
-            ${m.email !== currentUserEmail ? `<button type="button" class="btn-soft btn-sm" onclick="cheerMember('${escapeHTML(m.name)}')">⚡ Cổ vũ</button>` : ''}
+            ${m.email !== currentUserEmail ? `<button type="button" class="btn-soft btn-sm" onclick="cheerMemberByEmail('${escapeHTML(m.email)}')">⚡ Cổ vũ</button>` : ''}
           </div>
         </div>
       `).join('');
@@ -2893,7 +3035,7 @@
           <div style="display:flex; gap:10px;">
             ${renderAvatarHTML(p.avatar, 34)}
             <div>
-              <div style="font-weight:700; font-size:0.88rem;">${escapeHTML(p.author)} <span class="text-muted" style="font-weight:400;">• ${p.time}</span></div>
+              <div style="font-weight:700; font-size:0.88rem;">${escapeHTML(p.author)} <span class="text-muted" style="font-weight:400;">• ${escapeHTML(p.time)}</span></div>
               <div style="font-size:0.9rem; margin-top:3px;">${escapeHTML(p.content)}</div>
             </div>
           </div>
@@ -2922,6 +3064,7 @@
     }
 
     function renderFocusChart() {
+      if (typeof Chart === 'undefined') return;
       const uData = getUserData(currentUserEmail);
       const labels = [];
       const values = [];
@@ -3074,7 +3217,7 @@
       reader.readAsDataURL(file);
     }
 
-    function saveUserProfile(e) {
+    async function saveUserProfile(e) {
       e.preventDefault();
       const uData = getUserData(currentUserEmail);
       uData.name = document.getElementById('profNameInput').value.trim();
@@ -3083,36 +3226,39 @@
       uData.bio = document.getElementById('profBioInput').value.trim() || SLOGAN;
       saveUserData(currentUserEmail, uData);
 
-      const accs = getAccounts();
-      if (accs[currentUserEmail]) {
-        accs[currentUserEmail].name = uData.name;
-        writeJSON(KEYS.ACCOUNTS, accs);
-      }
+      await atomicMergeWrite(KEYS.ACCOUNTS, {}, (accs) => {
+        if (accs[currentUserEmail]) {
+          accs[currentUserEmail].name = uData.name;
+        }
+        return accs;
+      });
       renderAll();
       showToast('✅ Đã lưu thông tin hồ sơ cá nhân!');
     }
 
     // ==================== SUPPORT TICKETS ====================
-    function submitSupportTicket(e) {
+    async function submitSupportTicket(e) {
       e.preventDefault();
       const category = document.getElementById('ticketCategoryInput').value;
       const subject = document.getElementById('ticketSubjectInput').value.trim();
       const message = document.getElementById('ticketMessageInput').value.trim();
       const uData = getUserData(currentUserEmail);
 
-      const tickets = getTickets();
-      tickets.unshift({
-        id: 'TK-' + Math.floor(1000 + Math.random() * 9000),
-        email: currentUserEmail,
-        name: uData.name,
-        category,
-        subject,
-        message,
-        status: 'Chờ xử lý',
-        adminReply: '',
-        createdAt: new Date().toLocaleString('vi-VN')
+      await atomicMergeWrite(KEYS.TICKETS, [], (tickets) => {
+        tickets.unshift({
+          id: 'TK-' + Math.floor(1000 + Math.random() * 9000),
+          email: currentUserEmail,
+          name: uData.name,
+          category,
+          subject,
+          message,
+          status: 'Chờ xử lý',
+          adminReply: '',
+          createdAt: new Date().toLocaleString('vi-VN')
+        });
+        return tickets;
       });
-      saveTickets(tickets);
+
       document.getElementById('ticketSubjectInput').value = '';
       document.getElementById('ticketMessageInput').value = '';
       renderUserTickets();
@@ -3129,10 +3275,10 @@
       box.innerHTML = tickets.map(t => `
         <div class="list-item" style="flex-direction:column; align-items:flex-start;">
           <div style="width:100%; display:flex; justify-content:space-between; gap:8px;">
-            <strong>[${t.id}] ${escapeHTML(t.subject)}</strong>
-            <span class="badge ${t.status === 'Đã phản hồi' ? 'badge-green' : t.status === 'Đang sửa' ? 'badge-amber' : 'badge-blue'}">${t.status}</span>
+            <strong>[${escapeHTML(t.id)}] ${escapeHTML(t.subject)}</strong>
+            <span class="badge ${t.status === 'Đã phản hồi' ? 'badge-green' : t.status === 'Đang sửa' ? 'badge-amber' : 'badge-blue'}">${escapeHTML(t.status)}</span>
           </div>
-          <div class="text-muted" style="font-size:0.78rem;">${t.category} • ${t.createdAt}</div>
+          <div class="text-muted" style="font-size:0.78rem;">${escapeHTML(t.category)} • ${escapeHTML(t.createdAt)}</div>
           <div style="font-size:0.88rem; margin-top:4px;">${escapeHTML(t.message)}</div>
           ${t.adminReply ? `
             <div style="margin-top:8px; padding:8px 12px; border-radius:8px; background:var(--primary-light); width:100%; font-size:0.85rem;">
@@ -3184,7 +3330,7 @@
       const query = (document.getElementById('admUserSearchInput').value || '').trim().toLowerCase();
       const filter = document.getElementById('admUserFilterSelect').value;
       const accs = Object.values(getAccounts()).filter(acc => {
-        const matchText = acc.name.toLowerCase().includes(query) || acc.email.toLowerCase().includes(query);
+        const matchText = (acc.name || '').toLowerCase().includes(query) || (acc.email || '').toLowerCase().includes(query);
         if (!matchText) return false;
         if (filter === 'active') return !acc.locked;
         if (filter === 'locked') return !!acc.locked;
@@ -3272,12 +3418,17 @@
       showToast('✅ Đã cập nhật chuỗi kỷ luật và lưu vào Nhật ký kiểm toán!');
     }
 
-    function toggleAdminRole(email) {
-      const accs = getAccounts();
-      if (!accs[email] || email === OWNER_EMAIL) return;
-      accs[email].role = accs[email].role === 'admin' ? 'student' : 'admin';
-      writeJSON(KEYS.ACCOUNTS, accs);
-      addAuditLog(currentUserEmail, 'Thay đổi quyền Admin', email, `Vai trò mới: ${accs[email].role}`);
+    async function toggleAdminRole(email) {
+      if (email === OWNER_EMAIL) return;
+      let newRole = 'student';
+      await atomicMergeWrite(KEYS.ACCOUNTS, {}, (accs) => {
+        if (accs[email]) {
+          accs[email].role = accs[email].role === 'admin' ? 'student' : 'admin';
+          newRole = accs[email].role;
+        }
+        return accs;
+      });
+      addAuditLog(currentUserEmail, 'Thay đổi quyền Admin', email, `Vai trò mới: ${newRole}`);
       renderAdminDashboard();
       showToast(`🛡️ Đã cập nhật quyền cho ${email}.`);
     }
@@ -3293,9 +3444,15 @@
         placeholder: 'VD: Vi phạm quy tắc cộng đồng / Đã xác minh mở lại...'
       });
       if (!reason) return;
-      accs[email].locked = !accs[email].locked;
-      writeJSON(KEYS.ACCOUNTS, accs);
-      addAuditLog(currentUserEmail, accs[email].locked ? 'Khóa tài khoản' : 'Mở khóa tài khoản', email, reason);
+      let isLockedNow = false;
+      await atomicMergeWrite(KEYS.ACCOUNTS, {}, (latestAccs) => {
+        if (latestAccs[email]) {
+          latestAccs[email].locked = !latestAccs[email].locked;
+          isLockedNow = latestAccs[email].locked;
+        }
+        return latestAccs;
+      });
+      addAuditLog(currentUserEmail, isLockedNow ? 'Khóa tài khoản' : 'Mở khóa tài khoản', email, reason);
       renderAdminDashboard();
       showToast(`✅ Đã ${actionLabel} tài khoản ${email}.`);
     }
@@ -3331,14 +3488,20 @@
       `).join('');
     }
 
-    function replySupportTicket(ticketId) {
-      const tickets = getTickets();
-      const tk = tickets.find(x => x.id === ticketId);
-      if (!tk) return;
-      tk.status = document.getElementById('tkStatus_' + ticketId).value;
-      tk.adminReply = document.getElementById('tkReply_' + ticketId).value.trim();
-      saveTickets(tickets);
-      addAuditLog(currentUserEmail, 'Xử lý phiếu hỗ trợ', `${tk.id} (${tk.email})`, `Trạng thái: ${tk.status}`);
+    async function replySupportTicket(ticketId) {
+      const newStatus = document.getElementById('tkStatus_' + ticketId).value;
+      const newReply = document.getElementById('tkReply_' + ticketId).value.trim();
+      let targetEmail = '';
+      await atomicMergeWrite(KEYS.TICKETS, [], (tickets) => {
+        const tk = tickets.find(x => x.id === ticketId);
+        if (tk) {
+          tk.status = newStatus;
+          tk.adminReply = newReply;
+          targetEmail = tk.email;
+        }
+        return tickets;
+      });
+      addAuditLog(currentUserEmail, 'Xử lý phiếu hỗ trợ', `${ticketId} (${targetEmail})`, `Trạng thái: ${newStatus}`);
       renderAdminDashboard();
       showToast(`✅ Đã cập nhật phản hồi cho phiếu ${ticketId}!`);
     }
@@ -3519,15 +3682,21 @@
       }[m]));
     }
 
-    // Boot application and pull latest cloud data
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', () => {
-        initApp();
-        syncFromSupabase(false);
-      });
-    } else {
+    // Boot application safely and keep background sync active
+    function bootStudyFlow() {
       initApp();
       syncFromSupabase(false);
+      setInterval(() => {
+        if (!document.hidden && !timerInterval) {
+          syncFromSupabase(false);
+        }
+      }, 15000);
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootStudyFlow);
+    } else {
+      bootStudyFlow();
     }
   </script>
 </body>
